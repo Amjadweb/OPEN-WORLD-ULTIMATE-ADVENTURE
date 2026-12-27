@@ -80,7 +80,7 @@ const player=new THREE.Group();scene.add(player);const body=new THREE.Mesh(new T
 const head=new THREE.Mesh(new THREE.SphereGeometry(.39,16,12),mat(0xe7b88d));head.position.y=2.15;head.castShadow=true;player.add(head);
 const pack=new THREE.Mesh(new THREE.BoxGeometry(.65,.8,.3),mat(0xc47a32));pack.position.set(0,1.3,.55);player.add(pack);
 player.position.set(0,1.8,8);
-const placeholderPlayer=new THREE.Group();placeholderPlayer.add(body,head,pack);
+const placeholderPlayer=new THREE.Group();placeholderPlayer.add(body,head,pack);player.add(placeholderPlayer);
 const assetStatus=document.querySelector('#assetStatus');
 let humanMixer=null;
 const humanLoader=new GLTFLoader();
