@@ -104,7 +104,7 @@ jeep.position.set(4,1.8,13);
 let driving=false,vehicleSpeed=0;
 const vehicleBtn=document.querySelector('#vehicleBtn');
 function toggleVehicle(){
- if(!driving&&player.position.distanceTo(jeep.position)<5){
+ if(!driving&&player.position.distanceTo(jeep.position)<8){
   driving=true;player.visible=false;jeep.visible=true;vehicleBtn.textContent='EXIT JEEP';document.querySelector('#mission').textContent='DRIVING: Explore the island';
  }else if(driving){
   driving=false;player.visible=true;player.position.set(jeep.position.x+2,1.8,jeep.position.z);heading=jeep.rotation.y;vehicleBtn.textContent='ENTER JEEP';document.querySelector('#mission').textContent='MISSION: Explore the island • Collect glowing crystals';
