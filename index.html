@@ -13,7 +13,7 @@
 #joystick{width:118px;height:118px;border:2px solid #ffffff66;border-radius:50%;background:#07131d66;pointer-events:auto;position:relative;touch-action:none}
 #stick{position:absolute;width:46px;height:46px;border-radius:50%;background:#c9f4ffbb;border:2px solid white;left:34px;top:34px;box-shadow:0 3px 14px #0008}
 #actions{display:flex;gap:10px;pointer-events:auto}button{border:1px solid #ffffff80;background:#092332cc;color:white;border-radius:50%;width:58px;height:58px;font-weight:800;font-size:11px;touch-action:none}button:active{background:#167c88}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#07131d;z-index:5;font-weight:800;letter-spacing:3px}
+#vehicleBtn{border-radius:14px;width:68px;height:48px;background:#145344e8;font-size:10px}#loading{position:fixed;inset:0;display:grid;place-items:center;background:#07131d;z-index:5;font-weight:800;letter-spacing:3px}
 @media(min-width:800px){#joystick{width:130px;height:130px}#stick{left:40px;top:40px}button{width:64px;height:64px}}
 </style>
 </head>
@@ -23,7 +23,7 @@
  <div class="top"><div class="brand">OPEN WORLD<br><span style="font-size:10px;color:#fff9;letter-spacing:2px">ULTIMATE ADVENTURE</span></div><div class="stats">ENERGY <b id="energy">100</b><br>CRYSTALS <b id="score">0</b></div></div>
  <div id="mission">MISSION: Explore the island • Collect glowing crystals</div>
  <div id="assetStatus" style="position:fixed;top:78px;left:16px;background:#07131dcc;border:1px solid #ffffff35;border-radius:10px;padding:7px 10px;font-size:10px;letter-spacing:1px">HUMAN GLB: LOADING…</div>
- <div class="bottom"><div id="joystick"><div id="stick"></div></div><div class="hint">Drag to move • Swipe screen to look around<br>WASD / Arrow keys on computer</div><div id="actions"><button id="jump">JUMP</button></div></div>
+ <div class="bottom"><div id="joystick"><div id="stick"></div></div><div class="hint">Drag to move • Swipe screen to look around<br>WASD / Arrow keys on computer</div><div id="actions"><button id="vehicleBtn">ENTER JEEP</button><button id="jump">JUMP</button></div></div>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -79,7 +79,39 @@ const door=new THREE.Mesh(new THREE.BoxGeometry(1.2,2.2,.15),mat(0x49301f));door
 const player=new THREE.Group();scene.add(player);const body=new THREE.Mesh(new THREE.CapsuleGeometry(.58,.9,5,10),mat(0x1d5f9a));body.position.y=1.2;body.castShadow=true;player.add(body);
 const head=new THREE.Mesh(new THREE.SphereGeometry(.39,16,12),mat(0xe7b88d));head.position.y=2.15;head.castShadow=true;player.add(head);
 const pack=new THREE.Mesh(new THREE.BoxGeometry(.65,.8,.3),mat(0xc47a32));pack.position.set(0,1.3,.55);player.add(pack);
+
 player.position.set(0,1.8,8);
+// Drivable 4x4 jeep prototype
+const jeep=new THREE.Group();scene.add(jeep);
+const jeepPaint=mat(0x526b42,.48),rubber=mat(0x171b1b),glass=new THREE.MeshStandardMaterial({color:0x8bb7c3,metalness:.35,roughness:.18,transparent:true,opacity:.72});
+function jeepBox(w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;jeep.add(m);return m}
+jeepBox(2.25,.72,3.65,jeepPaint,0,1.05,0);
+jeepBox(2.05,.82,1.75,jeepPaint,0,1.78,-.28);
+jeepBox(1.86,.66,1.52,glass,0,1.83,-.28);
+jeepBox(2.3,.16,1.95,mat(0x29372c),0,2.28,-.28);
+jeepBox(2.12,.35,.22,mat(0x303638),0,.72,1.83);
+jeepBox(1.9,.28,.18,mat(0x303638),0,.72,-1.86);
+for(const side of [-1,1]){
+ jeepBox(.13,.15,.6,mat(0xd9e2b0),side*1.08,1.35,1.83);
+ for(const z of [-1.25,1.25]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.3,20),rubber);
+  wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.12,.62,z);wheel.castShadow=true;jeep.add(wheel);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.315,12),mat(0x9ba3a1,.35));hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);jeep.add(hub);
+ }
+}
+const spare=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.25,18),rubber);spare.rotation.x=Math.PI/2;spare.position.set(0,1.2,-1.98);jeep.add(spare);
+jeep.position.set(4,1.8,13);
+let driving=false,vehicleSpeed=0;
+const vehicleBtn=document.querySelector('#vehicleBtn');
+function toggleVehicle(){
+ if(!driving&&player.position.distanceTo(jeep.position)<5){
+  driving=true;player.visible=false;jeep.visible=true;vehicleBtn.textContent='EXIT JEEP';document.querySelector('#mission').textContent='DRIVING: Explore the island';
+ }else if(driving){
+  driving=false;player.visible=true;player.position.set(jeep.position.x+2,1.8,jeep.position.z);heading=jeep.rotation.y;vehicleBtn.textContent='ENTER JEEP';document.querySelector('#mission').textContent='MISSION: Explore the island • Collect glowing crystals';
+ }
+}
+vehicleBtn.addEventListener('pointerdown',toggleVehicle);
+
 const placeholderPlayer=new THREE.Group();placeholderPlayer.add(body,head,pack);player.add(placeholderPlayer);
 const assetStatus=document.querySelector('#assetStatus');
 let humanMixer=null;
@@ -141,9 +173,16 @@ wildlife.forEach(w=>{
 });
 const kx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),ky=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
 let x=moveX||kx,y=moveY||ky;const len=Math.hypot(x,y);if(len>1){x/=len;y/=len}
-const speed=.22;const angle=heading;const dx=(x*Math.cos(angle)+y*Math.sin(angle))*speed, dz=(-y*Math.cos(angle)+x*Math.sin(angle))*speed;
-player.position.x+=dx;player.position.z+=dz;const dist=Math.hypot(player.position.x,player.position.z);if(dist>43){player.position.x*=43/dist;player.position.z*=43/dist}
-if(len>.08){player.rotation.y=Math.atan2(dx,dz);if(placeholderPlayer.visible)body.position.y=1.2+Math.abs(Math.sin(t*12))*.09}
+const speed=driving?.43:.22;const angle=heading;const dx=(x*Math.cos(angle)+y*Math.sin(angle))*speed, dz=(-y*Math.cos(angle)+x*Math.sin(angle))*speed;
+if(driving){
+ jeep.rotation.y=heading;
+ jeep.position.x+=dx;jeep.position.z+=dz;
+ vehicleSpeed=len>.05?Math.sign(y||1)*speed:0;
+ jeep.children.forEach(child=>{if(child.geometry&&child.geometry.type==='CylinderGeometry'&&child.position.y<.8)child.rotation.x+=vehicleSpeed*dt*2});
+ player.position.x=jeep.position.x;player.position.z=jeep.position.z;player.position.y=1.8;
+ }else{player.position.x+=dx;player.position.z+=dz}
+ const dist=Math.hypot(player.position.x,player.position.z);if(dist>43){player.position.x*=43/dist;player.position.z*=43/dist;if(driving){jeep.position.x=player.position.x;jeep.position.z=player.position.z}}
+if(len>.08){if(driving){heading=Math.atan2(dx,dz);jeep.rotation.y=heading}else player.rotation.y=Math.atan2(dx,dz);if(placeholderPlayer.visible)body.position.y=1.2+Math.abs(Math.sin(t*12))*.09}
 vertical-=.009;player.position.y+=vertical;if(player.position.y<=1.8){player.position.y=1.8;vertical=0;grounded=true}
 crystals.forEach((c,i)=>{if(c.visible&&player.position.distanceTo(c.position)<2.1){c.visible=false;score++;document.querySelector('#score').textContent=score;if(score===16)document.querySelector('#mission').textContent='MISSION COMPLETE! The island is yours.'}});
 forward.set(Math.sin(heading),0,Math.cos(heading));const target=new THREE.Vector3(player.position.x-forward.x*8,player.position.y+5.3,player.position.z-forward.z*8);camera.position.lerp(target,.09);camera.lookAt(player.position.x,player.position.y+1.1,player.position.z);
