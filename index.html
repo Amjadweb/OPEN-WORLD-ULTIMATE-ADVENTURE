@@ -22,10 +22,12 @@
 <div id="hud">
  <div class="top"><div class="brand">OPEN WORLD<br><span style="font-size:10px;color:#fff9;letter-spacing:2px">ULTIMATE ADVENTURE</span></div><div class="stats">ENERGY <b id="energy">100</b><br>CRYSTALS <b id="score">0</b></div></div>
  <div id="mission">MISSION: Explore the island • Collect glowing crystals</div>
+ <div id="assetStatus" style="position:fixed;top:78px;left:16px;background:#07131dcc;border:1px solid #ffffff35;border-radius:10px;padding:7px 10px;font-size:10px;letter-spacing:1px">HUMAN GLB: LOADING…</div>
  <div class="bottom"><div id="joystick"><div id="stick"></div></div><div class="hint">Drag to move • Swipe screen to look around<br>WASD / Arrow keys on computer</div><div id="actions"><button id="jump">JUMP</button></div></div>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8ac9df);scene.fog=new THREE.Fog(0x8ac9df,65,190);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.querySelector('#game').appendChild(renderer.domElement);
@@ -78,6 +80,39 @@ const player=new THREE.Group();scene.add(player);const body=new THREE.Mesh(new T
 const head=new THREE.Mesh(new THREE.SphereGeometry(.39,16,12),mat(0xe7b88d));head.position.y=2.15;head.castShadow=true;player.add(head);
 const pack=new THREE.Mesh(new THREE.BoxGeometry(.65,.8,.3),mat(0xc47a32));pack.position.set(0,1.3,.55);player.add(pack);
 player.position.set(0,1.8,8);
+const placeholderPlayer=new THREE.Group();placeholderPlayer.add(body,head,pack);
+const assetStatus=document.querySelector('#assetStatus');
+let humanMixer=null;
+const humanLoader=new GLTFLoader();
+humanLoader.load(
+ 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb',
+ gltf=>{
+  const human=gltf.scene;
+  human.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(human);
+  const size=bounds.getSize(new THREE.Vector3());
+  const center=bounds.getCenter(new THREE.Vector3());
+  const scale=2.15/Math.max(size.y,.001);
+  human.scale.setScalar(scale);
+  human.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  human.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true}});
+  player.add(human);
+  placeholderPlayer.visible=false;
+  if(gltf.animations&&gltf.animations.length){
+   humanMixer=new THREE.AnimationMixer(human);
+   humanMixer.clipAction(gltf.animations[0]).play();
+  }
+  assetStatus.textContent='HUMAN GLB: LOADED ✓';
+  assetStatus.style.color='#8ef4ce';
+  console.log('Human GLB loaded',size,gltf.animations.length);
+ },
+ undefined,
+ error=>{
+  assetStatus.textContent='HUMAN GLB: FAILED — FALLBACK ACTIVE';
+  assetStatus.style.color='#ffb3a8';
+  console.error('Human GLB load failed',error);
+ }
+);
 const crystals=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2,r=12+Math.random()*27;const c=new THREE.Mesh(new THREE.OctahedronGeometry(.65),new THREE.MeshStandardMaterial({color:0x55f5ef,emissive:0x13bfc5,emissiveIntensity:1.8,metalness:.4,roughness:.2}));c.position.set(Math.cos(a)*r,2.3,Math.sin(a)*r);c.castShadow=true;scene.add(c);crystals.push(c)}
 let score=0,energy=100,heading=0,moveX=0,moveY=0,vertical=0,grounded=true,drag=false,lastX=0,lastY=0;
 const joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');
@@ -87,7 +122,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ' )jump()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function jump(){if(grounded){vertical=.19;grounded=false}}document.querySelector('#jump').addEventListener('pointerdown',jump);
 const clock=new THREE.Clock();const forward=new THREE.Vector3(),right=new THREE.Vector3();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;if(humanMixer)humanMixer.update(dt);
 crystals.forEach(c=>{c.rotation.y+=dt*1.3;c.position.y=2.3+Math.sin(t*2+c.position.x)*.25});
 clouds.forEach((c,i)=>{c.position.x+=dt*(.7+i*.06);if(c.position.x>85)c.position.x=-85});
 birds.forEach(b=>{
@@ -108,7 +143,7 @@ const kx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),ky=(keys.s||
 let x=moveX||kx,y=moveY||ky;const len=Math.hypot(x,y);if(len>1){x/=len;y/=len}
 const speed=.22;const angle=heading;const dx=(x*Math.cos(angle)+y*Math.sin(angle))*speed, dz=(-y*Math.cos(angle)+x*Math.sin(angle))*speed;
 player.position.x+=dx;player.position.z+=dz;const dist=Math.hypot(player.position.x,player.position.z);if(dist>43){player.position.x*=43/dist;player.position.z*=43/dist}
-if(len>.08){player.rotation.y=Math.atan2(dx,dz);body.position.y=1.2+Math.abs(Math.sin(t*12))*.09}
+if(len>.08){player.rotation.y=Math.atan2(dx,dz);if(placeholderPlayer.visible)body.position.y=1.2+Math.abs(Math.sin(t*12))*.09}
 vertical-=.009;player.position.y+=vertical;if(player.position.y<=1.8){player.position.y=1.8;vertical=0;grounded=true}
 crystals.forEach((c,i)=>{if(c.visible&&player.position.distanceTo(c.position)<2.1){c.visible=false;score++;document.querySelector('#score').textContent=score;if(score===16)document.querySelector('#mission').textContent='MISSION COMPLETE! The island is yours.'}});
 forward.set(Math.sin(heading),0,Math.cos(heading));const target=new THREE.Vector3(player.position.x-forward.x*8,player.position.y+5.3,player.position.z-forward.z*8);camera.position.lerp(target,.09);camera.lookAt(player.position.x,player.position.y+1.1,player.position.z);
